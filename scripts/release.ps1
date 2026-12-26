@@ -183,6 +183,7 @@ foreach ($f in (Get-ChildItem $Stage -File)) {
 }
 # Keep the seed dir to exactly the current bundle — old payloads would
 # accumulate one installer per release otherwise.
+$stagedMan = Get-Content (Join-Path $Stage "latest.json") -Raw | ConvertFrom-Json
 $keep = @("latest.json", "latest.json.minisig", $stagedMan.file)
 Get-ChildItem $SeedDir -File | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
 Write-Host "✓ v$Version published — this app now seeds it on the LAN." -ForegroundColor Green
@@ -196,20 +197,20 @@ Write-Host "  A running copy picks up the new seed on its next announce tick (~3
 $gh = Read-Host "publish v$Version to GitHub releases too? [y/N]"
 if ($gh -eq "y" -or $gh -eq "Y") {
     $tag = "v$Version"
-    $stagedMan = Get-Content (Join-Path $Stage "latest.json") -Raw | ConvertFrom-Json
     $assets = @(
         (Join-Path $Stage "latest.json"),
         (Join-Path $Stage "latest.json.minisig"),
         (Join-Path $Stage $stagedMan.file)
     )
-    gh release view $tag *> $null
-    if ($LASTEXITCODE -eq 0) {
-        gh release upload $tag @assets --clobber
-        if ($LASTEXITCODE -ne 0) { Fail "gh release upload failed" }
+    # gh writes "release not found" to stderr — under -ErrorAction Stop that
+    # throws before the exit code is even checked, so probe it in try/catch.
+    $exists = $false
+    try { gh release view $tag *> $null; $exists = ($LASTEXITCODE -eq 0) } catch { $exists = $false }
+    if ($exists) {
+        try { gh release upload $tag @assets --clobber } catch { Fail "gh release upload failed" }
         Write-Host "✓ assets uploaded to existing release $tag" -ForegroundColor Green
     } else {
-        gh release create $tag @assets --title "v$Version" --notes $stagedMan.notes --latest
-        if ($LASTEXITCODE -ne 0) { Fail "gh release create failed" }
+        try { gh release create $tag @assets --title "v$Version" --notes $stagedMan.notes --latest } catch { Fail "gh release create failed" }
         Write-Host "✓ GitHub release $tag created — public installs will see this update." -ForegroundColor Green
     }
 }
