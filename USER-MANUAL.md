@@ -1,4 +1,4 @@
-# Modpack Manager — User Manual
+# Jarhead — a modpack manager · User Manual
 
 For friends & players. No technical knowledge needed — just follow the steps for what you want to do.
 
@@ -17,9 +17,9 @@ For friends & players. No technical knowledge needed — just follow the steps f
 
 ## 1. Installing
 
-1. Get `Modpack Manager_X.X.X_x64-setup.exe` — either from the [Releases page](https://github.com/Kevfied/modpack-manager/releases/latest) or straight from a friend.
+1. Get `Jarhead_X.X.X_x64-setup.exe` — either from the [Releases page](https://github.com/Kevfied/jarhead/releases/latest) or straight from a friend.
 2. Run it. Windows will likely show a blue **"Windows protected your PC"** box — the app isn't signed with a paid certificate. Click **"More info" → "Run anyway"**. It's safe.
-3. Follow the installer. Done — "Modpack Manager" is in your Start menu.
+3. Follow the installer. Done — "Jarhead" is in your Start menu.
 
 **If your antivirus complains later** when the app tries to save files (some AVs have "ransomware protection" that blocks apps writing to Documents/Desktop): allow the app in your AV's settings. It only writes to its own folder and the places you point it at.
 
@@ -177,7 +177,7 @@ Synced modpack files themselves land in a subfolder there; the Loader tab knows 
 
 ## 9. Uninstalling
 
-1. **Settings → Apps → Installed apps → "Modpack Manager" → ⋯ → Uninstall** (also works from Control Panel → Programs and Features, or right-clicking the Start menu entry).
+1. **Settings → Apps → Installed apps → "Jarhead" → ⋯ → Uninstall** (also works from Control Panel → Programs and Features, or right-clicking the Start menu entry).
 2. That removes the program and its shortcuts.
 
 **Your data stays behind** on purpose — `%LOCALAPPDATA%\modpack-manager\` keeps your joined networks, synced packs, and update state, so reinstalling later puts everything back. To wipe it completely, delete that folder after uninstalling (or tick "delete application data" if the uninstaller offers it).

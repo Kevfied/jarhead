@@ -80,6 +80,11 @@ input[type="checkbox"] { accent-color: var(--text); width: 14px; height: 14px; }
   font-weight: 700;
   letter-spacing: 0.5px;
 }
+.titlebar .brand-sub {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-left: -6px;
+}
 .win-btns { display: flex; height: 100%; }
 .win-btns button {
   border: none;

@@ -1,4 +1,4 @@
-﻿# release.ps1 — build + sign + publish a Modpack Manager update to the LAN.
+﻿# release.ps1 — build + sign + publish a Jarhead update to the LAN.
 #
 # Strict rule: NOTHING is advertised until you answer "y" at the publish
 # prompt. Building the app alone never makes it available to friends.
@@ -191,7 +191,7 @@ Write-Host "  A running copy picks up the new seed on its next announce tick (~3
 
 # ------------------------------------------------- GitHub release (public channel)
 # The app also fetches the signed manifest from
-#   github.com/Kevfied/modpack-manager/releases/latest/download/latest.json
+#   github.com/Kevfied/jarhead/releases/latest/download/latest.json
 # so every release must carry latest.json + .minisig + the installer as
 # assets — that is the only update path for installs off our LAN.
 $gh = Read-Host "publish v$Version to GitHub releases too? [y/N]"

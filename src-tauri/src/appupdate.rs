@@ -34,7 +34,7 @@ const MAX_SEEDERS: usize = 3;
 /// the current bundle. LAN gossip stays the fast path inside friend
 /// groups; this is what updates everyone else.
 const REMOTE_SEEDER: &str =
-    "https://github.com/Kevfied/modpack-manager/releases/latest/download";
+    "https://github.com/Kevfied/jarhead/releases/latest/download";
 /// How often the public manifest is re-checked — the UI polls status every
 /// few seconds, so a remote fetch per poll would be far too chatty.
 const REMOTE_CHECK_TTL: u64 = 300;

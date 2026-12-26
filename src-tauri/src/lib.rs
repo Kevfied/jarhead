@@ -667,7 +667,7 @@ fn open_release_notes(version: String) -> Result<(), String> {
     {
         return Err("bad version".into());
     }
-    let url = format!("https://github.com/Kevfied/modpack-manager/releases/tag/v{version}");
+    let url = format!("https://github.com/Kevfied/jarhead/releases/tag/v{version}");
     std::process::Command::new("explorer.exe")
         .arg(&url)
         .spawn()

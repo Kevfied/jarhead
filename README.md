@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128.png" width="96" alt="Modpack Manager icon" />
+<img src="src-tauri/icons/128x128.png" width="96" alt="Jarhead icon" />
 
-# Modpack Manager
+# Jarhead
 
-**A fast, lightweight desktop utility for building, loading, and LAN-syncing Minecraft modpacks.**
+**A modpack manager for Minecraft** — build a pack from a folder of jars, load it into your launcher, and keep friends in sync over LAN. Fast, lightweight, no accounts.
 
-[![Latest release](https://img.shields.io/github/v/release/Kevfied/modpack-manager?color=white&label=release)](https://github.com/Kevfied/modpack-manager/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Kevfied/jarhead?color=white&label=release)](https://github.com/Kevfied/jarhead/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-white)](#installation)
 [![Built with Tauri](https://img.shields.io/badge/tauri-v2-white)](https://v2.tauri.app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-white)](LICENSE)
@@ -21,7 +21,7 @@
 
 ## What it does
 
-Modpack Manager turns a folder of `.jar` files — or a hand-picked set of them — into a shareable Minecraft modpack, installs packs into your launcher, and keeps a group of friends on the same mods over LAN or Radmin VPN. No accounts, no cloud, no launcher required to build.
+Jarhead turns a folder of `.jar` files — or a hand-picked set of them — into a shareable Minecraft modpack, installs packs into your launcher, and keeps a group of friends on the same mods over LAN or Radmin VPN. No accounts, no cloud, no launcher required to build.
 
 - **Scan** a whole mods folder recursively and/or pick individual jars — deduplicated, selectable, removable
 - **Resolve** mod metadata and versions through Modrinth
@@ -45,12 +45,12 @@ The UI is a compact, monochrome, terminal-style window — sharp edges, no clutt
 
 ## Installation
 
-Grab the latest installer from [**Releases**](https://github.com/Kevfied/modpack-manager/releases/latest):
+Grab the latest installer from [**Releases**](https://github.com/Kevfied/jarhead/releases/latest):
 
 | File | Notes |
 |---|---|
-| `Modpack Manager_X.X.X_x64-setup.exe` | **Recommended** — NSIS installer |
-| `Modpack Manager_X.X.X_x64_en-US.msi` | Alternative MSI |
+| `Jarhead_X.X.X_x64-setup.exe` | **Recommended** — NSIS installer |
+| `Jarhead_X.X.X_x64_en-US.msi` | Alternative MSI |
 
 ### Heads-up during install
 

@@ -301,7 +301,8 @@ export default function App() {
             strokeLinejoin="round"
           />
         </svg>
-        <h1>modpack-manager</h1>
+        <h1>jarhead</h1>
+        <span className="brand-sub">a modpack manager</span>
         <nav className="nav-tabs">
           <button
             className={view === "loader" ? "active" : ""}

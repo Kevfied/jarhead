@@ -925,7 +925,7 @@ pub fn open_extra_mods(launcher: &LauncherInfo, name: &str) -> Result<()> {
             &readme,
             "Drop extra client-side .jar mods here.\r\n\r\n\
              - They are copied into mods/ when the pack updates\r\n\
-             \x20 or when you open this folder from Modpack Manager.\r\n\
+             \x20 or when you open this folder from Jarhead.\r\n\
              - Pack updates will NEVER delete these jars.\r\n\
              - Delete a jar here to remove it from mods/ on the next update.\r\n",
         )?;

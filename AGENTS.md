@@ -1,4 +1,4 @@
-# Modpack Manager
+# Jarhead — a modpack manager for Minecraft
 
 Tauri v2 desktop app — Rust backend (`src-tauri`), React+TS frontend (`src`), Vite.
 
