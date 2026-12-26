@@ -90,12 +90,6 @@ fn now_secs() -> u64 {
         .as_secs()
 }
 
-fn machine_name() -> String {
-    std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "unknown".into())
-}
-
 fn new_id() -> String {
     let n = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1053,7 +1047,7 @@ fn member_views(h: &HostState) -> Vec<MemberView> {
         0,
         MemberView {
             id: "0".into(),
-            name: machine_name(),
+            name: "host".into(),
             online: true,
             applied_version: h.manifest.version,
             up_to_date: true,
@@ -1477,7 +1471,7 @@ fn announce_msg(h: &HostState) -> String {
         "networkId": h.network_id,
         "name": h.name,
         "packName": h.pack_name,
-        "machine": machine_name(),
+        "machine": "host",
         "port": HTTP_PORT,
         "latestVersion": h.manifest.version,
         "members": h.members.len(),

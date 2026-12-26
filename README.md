@@ -28,7 +28,7 @@ Jarhead turns a folder of `.jar` files — or a hand-picked set of them — into
 - **Build** `.mrpack`, `.zip`, instance directories, and `modlist.txt`
 - **Load** packs into detected launchers — without launching anything automatically
 - **Connect** — host a live mod folder over LAN/Radmin and let friends sync it, with strict manual publishing
-- **Update the app itself over LAN** — signed, verified, peer-reseeding updates so everyone stays current even when the original host is offline
+- **Update the app itself** — signed, verified updates from GitHub releases (plus LAN gossip between friends on one network) so every install stays current
 
 The UI is a compact, monochrome, terminal-style window — sharp edges, no clutter. Tab order: **Loader · Mods · Build · Connect**.
 
@@ -107,19 +107,18 @@ host:    mods folder ──publish──▶ served manifest + files (port 47676)
 member:  discover ──join──▶ fetch manifest ──diff──▶ download only what changed
 ```
 
-### App updates over LAN
-The app updates itself peer-to-peer — independent of Connect networks and join codes. One command publishes; every running copy on the LAN finds it.
+### App updates over GitHub (with optional LAN gossip)
+The app updates itself from signed manifests — independent of Connect networks and join codes. Every GitHub release carries `latest.json`, its `.minisig`, and the installer as assets, and the app checks `releases/latest/download/latest.json` — so **every install, anywhere**, finds new versions. No server of ours is involved. Inside a friend group on one network the same signed bundle also gossips over LAN (UDP announce → HTTP pull), which makes updates instant and offline-capable there.
 
-- **Signed manifests** — the publisher signs `latest.json` with a minisign key; every client verifies version, channel, architecture, and payload SHA-256 *before* offering anything
+- **Signed manifests** — the release is signed with a minisign key; every client verifies version, channel, architecture, and payload SHA-256 *before* offering anything
 - **Explicit everywhere** — building an exe advertises nothing; installing an update always needs a click. One confirm gates the whole chain: download → restart → install all fire from it
-- **Gossip-style reseeding** — after a peer verifies a download, it becomes a seeder too. Alice gets v1.4, the dev goes offline, Bob arrives later and downloads it *from Alice*
-- **Resilient downloads** — `.part` staging, HTTP Range resume, failover across up to 3 seeders, free-space preflight, atomic rename only after verification
+- **Gossip-style reseeding (LAN bonus)** — after a peer verifies a download, it can serve the same bundle to other copies on the same network, even if the original seeder is gone
+- **Resilient downloads** — `.part` staging, HTTP Range resume, failover across sources, free-space preflight, atomic rename only after verification
 - **Can't be poisoned** — forged manifests, wrong keys, downgrades, replayed versions, and unsafe filenames are all rejected; the signature is the trust, not the sender
 
 ```
-you:    release.ps1 → build → sign → "publish v1.4.0 to LAN? y" → seeding
-alice:  hears announce → downloads from you → verifies sig → "Restart & install"
-bob:    comes online later → hears alice's announce → downloads from her → same sig
+you:    release.ps1 → build → sign → "publish v1.4.0 to GitHub releases? y"
+anyone: app checks releases/latest/download → verifies sig → "Restart & install"
 ```
 
 ---
@@ -173,7 +172,7 @@ Both sandboxes run fully isolated in temp directories and delete every artifact 
 
 ```powershell
 .\scripts\release.ps1 -Bump patch    # bump version, build, sign, stage
-# → "publish vX.Y.Z to LAN? y"       # only this makes it visible to peers
+# → "publish vX.Y.Z to GitHub releases? y"   # this is what reaches every install
 ```
 
 | Flag | Effect |
@@ -233,7 +232,7 @@ No — just the installer from Releases.
 No. Peers can auto-*discover*, auto-*download*, and auto-*verify* — but installing always starts from an explicit click. "Update now" asks once ("the app downloads, closes, installs, and reopens itself"), then the whole chain runs on its own. Same for publishing: nothing goes out without the publish confirmation.
 
 **What if the update server/host goes offline mid-download?**
-The download resumes from the `.part` file against another seeder — up to 3 are tracked. If every seeder vanishes, the app shows "waiting for a seeder" and picks up where it left off the moment anyone re-announces.
+The download resumes from the `.part` file against another source (GitHub or a LAN peer) — up to 3 are tracked. If every source vanishes, the app shows "waiting for a download source" and picks up where it left off once one is reachable.
 
 **I skipped a version — am I stuck?**
 No. Skips are per-version; the next release prompts again.

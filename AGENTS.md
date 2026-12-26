@@ -25,18 +25,20 @@ announce, `MMPKQ` member query → host replies with instant unicast announce,
 (`Store.found`) and resurface as stale entries (`live: false`, 14-day TTL).
 Strict rule: nothing is published/applied without an explicit user action.
 
-## App updates (LAN + public, standalone — not Connect)
+## App updates (GitHub releases primary + LAN gossip bonus, standalone — not Connect)
 
 `src-tauri/src/appupdate.rs` + `scripts/release.ps1`.
 
 - Trust = detached **minisign signature on the manifest** (`latest.json.minisig`),
   not on who serves it. Payload is bound by sha256 inside the signed manifest.
-- Two channels, same verify path: LAN gossip (`MMPKAPP` → `host:port/app/*`)
-  plus a public channel — `REMOTE_SEEDER` points at
+- The public channel is the primary update path: `REMOTE_SEEDER` points at
   `releases/latest/download/` on GitHub, so **every GitHub release must
   carry `latest.json` + `latest.json.minisig` + the installer as assets**
-  (`release.ps1` offers to do this via `gh`). Remote checks are cached
-  (REMOTE_CHECK_TTL) — never fetch it per status poll.
+  (release.ps1 publishes there via `gh`; LAN seeding is an optional extra
+  for local testing). Remote checks are cached (REMOTE_CHECK_TTL) — never
+  fetch it per status poll.
+- LAN gossip (`MMPKAPP` → `host:port/app/*`) is a bonus for same-network
+  peers — same verify path, never required for an update to arrive.
 - Seeder addrs with a scheme (`https://…`) are base URLs; bare `host:port`
   uses the `/app/` layout (`seeder_url`).
 - Announces carry `machine: "peer"` — never put device names on the wire.

@@ -1,7 +1,13 @@
-﻿# release.ps1 — build + sign + publish a Jarhead update to the LAN.
+﻿# release.ps1 — build + sign + publish a Jarhead release.
 #
-# Strict rule: NOTHING is advertised until you answer "y" at the publish
-# prompt. Building the app alone never makes it available to friends.
+# Primary publish target is the GitHub release: every release carries
+# latest.json + latest.json.minisig + the installer as assets, and the app
+# fetches them from releases/latest/download — that is how every install
+# (anywhere, not just on one LAN) receives updates. LAN seeding is an
+# optional extra for local testing (it only helps peers on the same network).
+#
+# Strict rule: NOTHING is published until you answer "y" at the prompt.
+# Building the app alone never makes a release available to anyone.
 #
 # Usage:
 #   .\release.ps1                    # build from tauri.conf.json version
@@ -161,56 +167,49 @@ if ($BundleDir) {
 }
 
 # ---------------------------------------------------------------- same-version guard
-$seedMan = Join-Path $SeedDir "latest.json"
-if (-not $AllowSameVersion -and (Test-Path $seedMan)) {
-    $oldVer = (Get-Content $seedMan -Raw | ConvertFrom-Json).version
-    if ($oldVer -eq $Version) {
-        Fail "v$Version is already published. Bump the version (or pass -AllowSameVersion for an emergency re-ship)."
+$stagedMan = Get-Content (Join-Path $Stage "latest.json") -Raw | ConvertFrom-Json
+$tag = "v$Version"
+if (-not $AllowSameVersion) {
+    # gh writes "release not found" to stderr — under -ErrorAction Stop that
+    # throws before the exit code is even checked, so probe it in try/catch.
+    $tagExists = $false
+    try { gh release view $tag *> $null; $tagExists = ($LASTEXITCODE -eq 0) } catch { $tagExists = $false }
+    if ($tagExists) {
+        Fail "$tag already exists on GitHub. Bump the version (or pass -AllowSameVersion for an emergency re-ship)."
     }
 }
 
-# ---------------------------------------------------------------- explicit publish
-$ans = Read-Host "publish v$Version to LAN? [y/N]"
-if ($ans -ne "y" -and $ans -ne "Y") { Fail "not published — nothing advertised" }
-
-# Copy-then-activate: stage as *.tmp, rename only when complete, so peers can
-# never fetch a half-written bundle.
-New-Item -ItemType Directory -Force $SeedDir | Out-Null
-foreach ($f in (Get-ChildItem $Stage -File)) {
-    $tmp = Join-Path $SeedDir ($f.Name + ".tmp")
-    Copy-Item $f.FullName $tmp -Force
-    Move-Item $tmp (Join-Path $SeedDir $f.Name) -Force
-}
-# Keep the seed dir to exactly the current bundle — old payloads would
-# accumulate one installer per release otherwise.
-$stagedMan = Get-Content (Join-Path $Stage "latest.json") -Raw | ConvertFrom-Json
-$keep = @("latest.json", "latest.json.minisig", $stagedMan.file)
-Get-ChildItem $SeedDir -File | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
-Write-Host "✓ v$Version published — this app now seeds it on the LAN." -ForegroundColor Green
-Write-Host "  A running copy picks up the new seed on its next announce tick (~3s)."
-
-# ------------------------------------------------- GitHub release (public channel)
-# The app also fetches the signed manifest from
-#   github.com/Kevfied/jarhead/releases/latest/download/latest.json
-# so every release must carry latest.json + .minisig + the installer as
-# assets — that is the only update path for installs off our LAN.
-$gh = Read-Host "publish v$Version to GitHub releases too? [y/N]"
+# ---------------------------------------------------------------- explicit publish (GitHub = primary)
+$gh = Read-Host "publish v$Version to GitHub releases? [y/N]"
 if ($gh -eq "y" -or $gh -eq "Y") {
-    $tag = "v$Version"
     $assets = @(
         (Join-Path $Stage "latest.json"),
         (Join-Path $Stage "latest.json.minisig"),
         (Join-Path $Stage $stagedMan.file)
     )
-    # gh writes "release not found" to stderr — under -ErrorAction Stop that
-    # throws before the exit code is even checked, so probe it in try/catch.
-    $exists = $false
-    try { gh release view $tag *> $null; $exists = ($LASTEXITCODE -eq 0) } catch { $exists = $false }
-    if ($exists) {
-        try { gh release upload $tag @assets --clobber } catch { Fail "gh release upload failed" }
-        Write-Host "✓ assets uploaded to existing release $tag" -ForegroundColor Green
-    } else {
-        try { gh release create $tag @assets --title "v$Version" --notes $stagedMan.notes --latest } catch { Fail "gh release create failed" }
-        Write-Host "✓ GitHub release $tag created — public installs will see this update." -ForegroundColor Green
+    try { gh release create $tag @assets --title "v$Version" --notes $stagedMan.notes --latest } catch { Fail "gh release create failed" }
+    Write-Host "✓ GitHub release $tag created — every install anywhere will see this update." -ForegroundColor Green
+} else {
+    Fail "not published — nothing advertised"
+}
+
+# ------------------------------------------------- LAN seeding (optional, local testing only)
+# A running copy on THIS machine will announce and serve the bundle to
+# peers on the same network. Only useful for testing the LAN gossip path;
+# public installs get updates from the GitHub release above.
+$lan = Read-Host "also seed v$Version on this machine's LAN (testing)? [y/N]"
+if ($lan -eq "y" -or $lan -eq "Y") {
+    # Copy-then-activate: stage as *.tmp, rename only when complete, so peers
+    # can never fetch a half-written bundle.
+    New-Item -ItemType Directory -Force $SeedDir | Out-Null
+    foreach ($f in (Get-ChildItem $Stage -File)) {
+        $tmp = Join-Path $SeedDir ($f.Name + ".tmp")
+        Copy-Item $f.FullName $tmp -Force
+        Move-Item $tmp (Join-Path $SeedDir $f.Name) -Force
     }
+    # Keep the seed dir to exactly the current bundle — old payloads would
+    # accumulate one installer per release otherwise.
+    $keep = @("latest.json", "latest.json.minisig", $stagedMan.file)
+    Get-ChildItem $SeedDir -File | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
+    Write-Host "✓ seeded on this LAN — a running copy picks it up on its next announce tick (~3s)." -ForegroundColor Green
 }

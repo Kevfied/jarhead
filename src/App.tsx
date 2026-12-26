@@ -87,7 +87,7 @@ export default function App() {
     };
   }, []);
 
-  // ---- app update (LAN) ----
+  // ---- app update (GitHub releases + LAN gossip) ----
   const [upd, setUpd] = useState<AppUpdateStatus | null>(null);
   const [appVer, setAppVer] = useState("");
   // "Later" hides the banner for this state+version until it changes.
@@ -469,7 +469,7 @@ export default function App() {
           {upd.state === "waiting" && (
             <>
               <span>
-                update <b>v{upd.version}</b> exists — waiting for a seeder…
+                update <b>v{upd.version}</b> exists — waiting for a download source…
               </span>
               <button onClick={() => updAction(() => skipAppVersion(upd.version))}>Skip</button>
               <button onClick={() => setUpdHidden(updKey)}>Hide</button>

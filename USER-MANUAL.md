@@ -140,7 +140,7 @@ The host's app does the serving. If the host is offline, nobody can fetch new ch
 
 ## 7. App updates
 
-The app can update *itself* over LAN — whoever publishes a new version (probably the same friend who gave you the app) can push it to everyone on the network. This is separate from Connect — no join codes needed.
+The app updates itself. When a new version is released, the app checks the official GitHub releases page (signed manifests) and offers it to you — wherever you are. If you happen to share a network with someone who already downloaded the update, it may also arrive from them (LAN gossip) — either way it's verified against the same signature. This is separate from Connect — no join codes needed.
 
 What you'll see when one exists:
 
@@ -157,7 +157,7 @@ Extra bits that just work:
 - **Downloads are verified** — every update is cryptographically signed. A fake or corrupted one is rejected and deleted automatically; it can never install.
 - **Friends seed to friends** — once you've downloaded an update, your copy can serve it to others. So even if the original publisher goes offline, anyone who already has it keeps it flowing.
 - **Interrupted download?** It resumes where it left off — no starting over.
-- *"waiting for a seeder"* means the app knows an update exists but nobody's serving it right now — it'll pick up automatically when someone's app comes online.
+- *"waiting for a download source"* means the app knows an update exists but the download source isn't reachable right now — it'll pick up automatically once it is.
 
 ---
 
