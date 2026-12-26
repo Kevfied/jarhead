@@ -44,8 +44,10 @@ Strict rule: nothing is published/applied without an explicit user action.
 - Announces carry `machine: "peer"` — never put device names on the wire.
 - `updates-seed/` is pruned to the current bundle (payload + manifest +
   sig) on every publish/reseed — don't let it accumulate old installers.
-- `UPDATE_PUBKEY` in `appupdate.rs` is a placeholder until a real key is
-  generated — `release.ps1` prints it on first run.
+- `UPDATE_PUBKEY` in `appupdate.rs` is the maintainer's key — `release.ps1`
+  generates one on first run and prints the public key to paste there.
+- Forking / own release channel: replace `UPDATE_PUBKEY` and `REMOTE_SEEDER`
+  with your own key + repo — both are per-project constants.
 - HTTP server (`sync.rs`) binds lazily only when there's something to serve:
   Connect hosting or a seeded update bundle. `/app/*` is unauthenticated.
 - `runningVersion` (the exe) vs `bundleVersion` (the published seed) are
