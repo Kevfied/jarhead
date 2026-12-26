@@ -32,6 +32,15 @@ Modpack Manager turns a folder of `.jar` files — or a hand-picked set of them 
 
 The UI is a compact, monochrome, terminal-style window — sharp edges, no clutter. Tab order: **Loader · Mods · Build · Connect**.
 
+<p align="center">
+  <img src="docs/screenshots/mods-tab.png" width="640" alt="Mods tab — scanned mod folder with loader, MC version, and Modrinth resolution" />
+  <br/><em>Mods — a scanned folder resolved against Modrinth, with loader + version detection and a compatibility warning when no single MC version satisfies the selection.</em>
+</p>
+<p align="center">
+  <img src="docs/screenshots/connect-tab.png" width="640" alt="Connect tab — hosting a live mod folder with publish history and member version status" />
+  <br/><em>Connect — host a living mod folder; members see publish history and who's behind on versions. (Names and paths redacted.)</em>
+</p>
+
 ---
 
 ## Installation
