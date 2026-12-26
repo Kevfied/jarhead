@@ -6,10 +6,13 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 fn main() {
-    let store = PathBuf::from(r"C:\Users\player\AppData\Local\Temp\pubtest\connect.json");
+    // usage: pubtest <connect.json> [mods folder]
+    let mut args = std::env::args().skip(1);
+    let store = PathBuf::from(args.next().expect("usage: pubtest <connect.json> [mods folder]"));
+    let mods_dir = args.next();
     let hs: sync::SharedHost = Arc::new(Mutex::new(None));
     let cs: sync::SharedClient = Arc::new(Mutex::new(None));
-    let synced_root = PathBuf::from(r"C:\Users\player\AppData\Local\Temp\pubtest\_synced");
+    let synced_root = std::env::temp_dir().join("pubtest").join("_synced");
     std::fs::create_dir_all(&synced_root).unwrap();
 
     sync::resume(&hs, &cs, &store, &synced_root);
@@ -46,7 +49,7 @@ fn main() {
     // What does the dialog's suggest actually return on the real folder?
     println!("== suggest_pack_meta on real folder ==");
     let res = app_lib::scanner::scan_folder_meta(
-        r"C:\Users\player\Documents\Mods\modderSync",
+        mods_dir.as_deref().expect("pass a mods folder as arg 2"),
     )
     .unwrap();
     let (mc, loader) = sync::suggest_meta(&res.mods);
