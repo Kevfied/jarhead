@@ -181,5 +181,35 @@ foreach ($f in (Get-ChildItem $Stage -File)) {
     Copy-Item $f.FullName $tmp -Force
     Move-Item $tmp (Join-Path $SeedDir $f.Name) -Force
 }
+# Keep the seed dir to exactly the current bundle — old payloads would
+# accumulate one installer per release otherwise.
+$keep = @("latest.json", "latest.json.minisig", $stagedMan.file)
+Get-ChildItem $SeedDir -File | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Force
 Write-Host "✓ v$Version published — this app now seeds it on the LAN." -ForegroundColor Green
 Write-Host "  A running copy picks up the new seed on its next announce tick (~3s)."
+
+# ------------------------------------------------- GitHub release (public channel)
+# The app also fetches the signed manifest from
+#   github.com/Kevfied/modpack-manager/releases/latest/download/latest.json
+# so every release must carry latest.json + .minisig + the installer as
+# assets — that is the only update path for installs off our LAN.
+$gh = Read-Host "publish v$Version to GitHub releases too? [y/N]"
+if ($gh -eq "y" -or $gh -eq "Y") {
+    $tag = "v$Version"
+    $stagedMan = Get-Content (Join-Path $Stage "latest.json") -Raw | ConvertFrom-Json
+    $assets = @(
+        (Join-Path $Stage "latest.json"),
+        (Join-Path $Stage "latest.json.minisig"),
+        (Join-Path $Stage $stagedMan.file)
+    )
+    gh release view $tag *> $null
+    if ($LASTEXITCODE -eq 0) {
+        gh release upload $tag @assets --clobber
+        if ($LASTEXITCODE -ne 0) { Fail "gh release upload failed" }
+        Write-Host "✓ assets uploaded to existing release $tag" -ForegroundColor Green
+    } else {
+        gh release create $tag @assets --title "v$Version" --notes $stagedMan.notes --latest
+        if ($LASTEXITCODE -ne 0) { Fail "gh release create failed" }
+        Write-Host "✓ GitHub release $tag created — public installs will see this update." -ForegroundColor Green
+    }
+}

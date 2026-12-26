@@ -29,6 +29,15 @@ const MANIFEST_CAP: usize = 64 * 1024;
 const ANNOUNCE_SECS: u64 = 3;
 const SEEDER_TTL_SECS: u64 = 45;
 const MAX_SEEDERS: usize = 3;
+/// Public update channel: every GitHub release carries latest.json +
+/// latest.json.minisig + the payload as assets, so this URL always serves
+/// the current bundle. LAN gossip stays the fast path inside friend
+/// groups; this is what updates everyone else.
+const REMOTE_SEEDER: &str =
+    "https://github.com/Kevfied/modpack-manager/releases/latest/download";
+/// How often the public manifest is re-checked — the UI polls status every
+/// few seconds, so a remote fetch per poll would be far too chatty.
+const REMOTE_CHECK_TTL: u64 = 300;
 
 // ---------------------------------------------------------------- types
 
@@ -430,7 +439,9 @@ pub fn start_update_announcer(hs: sync::SharedHost, app_dir: PathBuf) {
                 "runningVersion": running_version(),
                 "channel": CHANNEL,
                 "port": sync::HTTP_PORT,
-                "machine": machine_name(),
+                // No device names on the wire — a LAN announce is heard
+                // by every copy on the network, not just friends.
+                "machine": "peer",
             })
             .to_string();
             for b in sync::broadcast_targets() {
@@ -438,12 +449,6 @@ pub fn start_update_announcer(hs: sync::SharedHost, app_dir: PathBuf) {
             }
         }
     });
-}
-
-fn machine_name() -> String {
-    std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "unknown".into())
 }
 
 /// Passive listener for MMPKAPP announces — always safe to run.
@@ -502,6 +507,18 @@ pub fn found_seeders() -> Vec<FoundSeeder> {
     let mut m = found_map().lock().unwrap();
     m.retain(|_, f| now.saturating_sub(f.seen) < SEEDER_TTL_SECS);
     let mut v: Vec<FoundSeeder> = m.values().cloned().collect();
+    // Public release channel rides along as a virtual seeder once the
+    // cached manifest check (refresh_remote_seeder) knows a version.
+    let remote_ver = remote_check().lock().unwrap().1.clone();
+    if !remote_ver.is_empty() {
+        v.push(FoundSeeder {
+            addr: REMOTE_SEEDER.into(),
+            bundle_version: remote_ver,
+            running_version: String::new(),
+            machine: "github".into(),
+            seen: now_secs(),
+        });
+    }
     v.sort_by(|a, b| {
         let va = semver::Version::parse(&a.bundle_version)
             .unwrap_or_else(|_| semver::Version::new(0, 0, 0));
@@ -538,6 +555,50 @@ pub fn add_manual_seeder(addr: &str) {
 
 // ---------------------------------------------------------------- fetch/verify
 
+/// URL for a file on a seeder. Bare `host:port` addrs use the LAN `/app/`
+/// layout; addrs carrying their own scheme are treated as a base URL
+/// (the GitHub release-asset channel).
+fn seeder_url(addr: &str, name: &str) -> String {
+    if addr.starts_with("http://") || addr.starts_with("https://") {
+        format!("{addr}/{name}")
+    } else {
+        format!("http://{addr}/app/{name}")
+    }
+}
+
+/// (unix secs of last check, version the public manifest last reported).
+/// Held outside found_map — the 45s seeder TTL would expire it between
+/// the much rarer remote checks.
+static REMOTE_CHECK: OnceLock<Mutex<(u64, String)>> = OnceLock::new();
+fn remote_check() -> &'static Mutex<(u64, String)> {
+    REMOTE_CHECK.get_or_init(|| Mutex::new((0, String::new())))
+}
+
+/// Fetch the public manifest at most once per TTL and cache its version.
+/// Signature+gating still run through verified_manifest when this seeder
+/// is actually picked, so a tampered GitHub asset can only cause a false
+/// offer here — never a bad install.
+async fn refresh_remote_seeder(http: &reqwest::Client) {
+    {
+        let c = remote_check().lock().unwrap();
+        if now_secs().saturating_sub(c.0) < REMOTE_CHECK_TTL {
+            return;
+        }
+    }
+    remote_check().lock().unwrap().0 = now_secs();
+    let Ok(bytes) = fetch_capped(http, &seeder_url(REMOTE_SEEDER, "latest.json")).await else {
+        return; // offline/unreachable — LAN path unaffected
+    };
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return;
+    };
+    let Some(ver) = v["version"].as_str() else { return };
+    if semver::Version::parse(ver).is_err() {
+        return;
+    }
+    remote_check().lock().unwrap().1 = ver.to_string();
+}
+
 async fn fetch_capped(http: &reqwest::Client, url: &str) -> Result<Vec<u8>> {
     let mut r = http
         .get(url)
@@ -564,8 +625,8 @@ async fn verified_manifest(
     skipped: Option<&str>,
     pubkey: &str,
 ) -> Result<(UpdateManifest, Vec<u8>, String)> {
-    let bytes = fetch_capped(http, &format!("http://{addr}/app/latest.json")).await?;
-    let sig_bytes = fetch_capped(http, &format!("http://{addr}/app/latest.json.minisig")).await?;
+    let bytes = fetch_capped(http, &seeder_url(addr, "latest.json")).await?;
+    let sig_bytes = fetch_capped(http, &seeder_url(addr, "latest.json.minisig")).await?;
     let sig_text = String::from_utf8_lossy(&sig_bytes).into_owned();
     verify_manifest_sig(&bytes, &sig_text, pubkey)?;
     let m: UpdateManifest = serde_json::from_slice(&bytes).context("bad manifest json")?;
@@ -643,6 +704,12 @@ pub async fn app_update_status_pk(
         return s;
     }
 
+    // Public release channel — cached, so at most one fetch per TTL.
+    // Real-key builds only; injected-key tests never touch the network.
+    if pubkey == UPDATE_PUBKEY {
+        refresh_remote_seeder(http).await;
+    }
+
     // Best seeder = highest announced version that beats ours.
     let seeders = found_seeders();
     let best = seeders.iter().find(|f| {
@@ -699,6 +766,9 @@ pub async fn app_update_status_pk(
                 Err(e) => {
                     // Bad/forged/unreachable seeder — purge it, retry next poll.
                     found_map().lock().unwrap().remove(&f.addr);
+                    if f.addr == REMOTE_SEEDER {
+                        remote_check().lock().unwrap().1.clear();
+                    }
                     log::warn!("update manifest from {} rejected: {e}", f.addr);
                 }
             }
@@ -853,7 +923,11 @@ async fn try_download_from(
     // retry-and-resume off the surviving .part (same pattern as Connect
     // file sync: a transient cut used to fail the whole update with
     // "error decoding response body").
-    let url = format!("http://{}/app/file?name={}", seeder.addr, url_encode(&m.file));
+    let url = if seeder.addr.starts_with("http") {
+        seeder_url(&seeder.addr, &url_encode(&m.file))
+    } else {
+        format!("http://{}/app/file?name={}", seeder.addr, url_encode(&m.file))
+    };
     let mut done;
     use std::io::Write;
     let mut attempt = 0usize;
@@ -1001,6 +1075,7 @@ fn reseed(dir: &Path) -> Result<()> {
     let tmp = seed.join(format!("{file}.tmp"));
     std::fs::copy(&payload, &tmp)?;
     std::fs::rename(&tmp, seed.join(&file))?;
+    prune_seed_dir(&seed, &file);
     Ok(())
 }
 
@@ -1203,8 +1278,22 @@ pub fn pick_update_bundle_pk(
     let tmp = seed.join(format!("{}.tmp", m.file));
     std::fs::copy(&payload, &tmp)?;
     std::fs::rename(&tmp, seed.join(&m.file))?;
+    prune_seed_dir(&seed, &m.file);
     let _ = sync::ensure_server(hs);
     Ok(format!("✓ seeding update v{}", m.version))
+}
+
+/// Keep the seed dir to exactly the current bundle — every publish
+/// otherwise leaves its installer behind and the dir grows without bound.
+fn prune_seed_dir(seed: &Path, keep_payload: &str) {
+    if let Ok(rd) = std::fs::read_dir(seed) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n != "latest.json" && n != "latest.json.minisig" && n != keep_payload {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- launch purge

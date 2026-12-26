@@ -2,6 +2,12 @@
 
 Tauri v2 desktop app — Rust backend (`src-tauri`), React+TS frontend (`src`), Vite.
 
+## Hard rules (user)
+
+- Never touch/open/post to the user's socials — no Discord, X, Messenger, Facebook. Hard no-go.
+- Never publish personal or device info — no real name, email, `C:\Users\ACER` paths, device name, or friends' names. Redact screenshots/code before publishing.
+- Do not post into other communities/channels. Building our own community space is fine.
+
 ## Verify
 
 - `cd src-tauri && cargo test --lib` — unit tests
@@ -19,12 +25,23 @@ announce, `MMPKQ` member query → host replies with instant unicast announce,
 (`Store.found`) and resurface as stale entries (`live: false`, 14-day TTL).
 Strict rule: nothing is published/applied without an explicit user action.
 
-## App updates (LAN, standalone — not Connect)
+## App updates (LAN + public, standalone — not Connect)
 
 `src-tauri/src/appupdate.rs` + `scripts/release.ps1`.
 
 - Trust = detached **minisign signature on the manifest** (`latest.json.minisig`),
   not on who serves it. Payload is bound by sha256 inside the signed manifest.
+- Two channels, same verify path: LAN gossip (`MMPKAPP` → `host:port/app/*`)
+  plus a public channel — `REMOTE_SEEDER` points at
+  `releases/latest/download/` on GitHub, so **every GitHub release must
+  carry `latest.json` + `latest.json.minisig` + the installer as assets**
+  (`release.ps1` offers to do this via `gh`). Remote checks are cached
+  (REMOTE_CHECK_TTL) — never fetch it per status poll.
+- Seeder addrs with a scheme (`https://…`) are base URLs; bare `host:port`
+  uses the `/app/` layout (`seeder_url`).
+- Announces carry `machine: "peer"` — never put device names on the wire.
+- `updates-seed/` is pruned to the current bundle (payload + manifest +
+  sig) on every publish/reseed — don't let it accumulate old installers.
 - `UPDATE_PUBKEY` in `appupdate.rs` is a placeholder until a real key is
   generated — `release.ps1` prints it on first run.
 - HTTP server (`sync.rs`) binds lazily only when there's something to serve:
